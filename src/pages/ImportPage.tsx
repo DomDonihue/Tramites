@@ -4,6 +4,31 @@ import { db } from '../lib/data'
 import { Certificado, TipoCertificado, Categoria, Expediente } from '../types'
 import { Upload, FileSpreadsheet, CheckCircle, AlertCircle, Loader, Trash2, History, Merge } from 'lucide-react'
 
+// ── Detección de duplicados ──────────────────────────────────────────────────
+// El Excel no trae N° de certificado, así que se compara por contenido:
+// fecha + solicitante + tipo + ROL (sin acentos, mayúsculas, espacios colapsados).
+type RegCert = Pick<Certificado, 'fecha' | 'solicitante' | 'tipo' | 'rol_avaluo'>
+
+function claveCert(c: RegCert): string {
+  const n = (s?: string) => normTipo(s ?? '').replace(/\s+/g, '')
+  return [n(c.fecha), n(c.solicitante), c.tipo, n(c.rol_avaluo)].join('|')
+}
+
+// Separa lo nuevo de lo que ya existe. Si el mismo dato aparece 2 veces en el Excel y el
+// sistema ya tiene 1, entra solo 1: se descuentan las copias existentes una por una.
+function separarDuplicados<T extends RegCert>(records: T[], existentes: RegCert[]) {
+  const disponibles = new Map<string, number>()
+  existentes.forEach(c => { const k = claveCert(c); disponibles.set(k, (disponibles.get(k) ?? 0) + 1) })
+  const nuevos: T[] = []
+  let duplicados = 0
+  for (const r of records) {
+    const k = claveCert(r)
+    const n = disponibles.get(k) ?? 0
+    if (n > 0) { disponibles.set(k, n - 1); duplicados++ } else nuevos.push(r)
+  }
+  return { nuevos, duplicados }
+}
+
 // ── Mapeo de tipos del Excel → tipos internos ─────────────────────────────────
 // Normaliza: mayúsculas, sin acentos, espacios colapsados.
 // Así "AFECTACIÓN A UTILIDAD PUBLICA", "afectacion" y "AFECTACION" caen en el mismo tipo.
@@ -217,7 +242,7 @@ interface ParsedFile {
 export function ImportPage() {
   const [files, setFiles]       = useState<ParsedFile[]>([])
   const [importing, setImporting] = useState(false)
-  const [result, setResult]     = useState<{ ok: number; err: number; expeds?: number } | null>(null)
+  const [result, setResult]     = useState<{ ok: number; err: number; expeds?: number; duplicados?: number } | null>(null)
   const [confirmLimpiar, setConfirmLimpiar] = useState(false)
   const [totalActual, setTotalActual] = useState(() => db.getCertificados().length)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -272,18 +297,20 @@ export function ImportPage() {
 
   const handleImport = async () => {
     setImporting(true)
-    let ok = 0, err = 0, expeds = 0
+    let ok = 0, err = 0, expeds = 0, duplicados = 0
     for (const f of files) {
       if (f.type === 'matriz') {
         const todos = [...(f.historico ?? []), ...(f.permisos ?? [])]
         expeds += db.bulkImportExpedientes(todos)
       } else {
-        for (const rec of f.records) {
+        const { nuevos, duplicados: d } = separarDuplicados(f.records, db.getCertificados())
+        duplicados += d
+        for (const rec of nuevos) {
           try { db.createCertificado(rec); ok++ } catch { err++ }
         }
       }
     }
-    setResult({ ok, err, expeds })
+    setResult({ ok, err, expeds, duplicados })
     setFiles([])
     setTotalActual(db.getCertificados().length)
     setImporting(false)
@@ -368,6 +395,10 @@ export function ImportPage() {
               ) : (
                 <p className="text-xs text-gray-500">
                   {f.type === 'previos' ? 'Informes Previos' : 'Certificados Generales'} — {f.records.length} registros detectados
+                  {(() => {
+                    const { nuevos, duplicados } = separarDuplicados(f.records, db.getCertificados())
+                    return <> · <span className="font-semibold text-green-700">{nuevos.length} nuevos</span> · <span className="font-semibold text-amber-700">{duplicados} ya existen (se omiten)</span></>
+                  })()}
                 </p>
               )}
             </div>
@@ -482,6 +513,7 @@ export function ImportPage() {
               {result.expeds ? `${result.expeds} expedientes históricos importados` : `${result.ok} certificados importados`}
               {result.ok > 0 && result.expeds ? ` · ${result.ok} certificados` : ''}
               {result.err > 0 && ` · ${result.err} con error`}
+              {!!result.duplicados && ` · ${result.duplicados} duplicados omitidos`}
             </p>
             <p className="text-xs mt-0.5">
               {result.expeds

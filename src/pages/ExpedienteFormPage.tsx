@@ -1,4 +1,4 @@
-import { useState, useEffect, FormEvent } from 'react'
+import { useState, useEffect, useMemo, useRef, FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Save, ArrowLeft, Upload, X, FileText, CheckCircle, Loader2, AlertCircle, Plus } from 'lucide-react'
 import { db } from '../lib/data'
@@ -9,6 +9,9 @@ import { ToastContainer } from '../components/ui/Toast'
 import { generarRutaRepositorio } from '../lib/repositorio'
 import { ArchivoRepositorio, spListarArchivosRepositorio, spMoverCarpetaRepositorio, spSubirArchivoRepositorio } from '../lib/sharepoint'
 import { getChecklist, ItemChecklist } from '../lib/checklistDocs'
+import { registrosPorRol } from '../lib/rol'
+
+const CAMPOS_PROPIEDAD = ['propietario', 'direccion', 'profesional', 'patente_profesional'] as const
 
 interface ArchivoEnCola {
   itemId:   string   // id del ItemChecklist al que pertenece (o 'extra' para adicionales)
@@ -91,6 +94,38 @@ export function ExpedienteFormPage() {
       }
       return next
     })
+  }
+
+  // Lo que el sistema ya tiene registrado para el ROL escrito (expedientes y certificados)
+  const registrosRol = useMemo(() => registrosPorRol(form.rol_avaluo, id), [form.rol_avaluo, id])
+  const autoRelleno = useRef<Partial<Record<typeof CAMPOS_PROPIEDAD[number], string>> | null>(null)
+  const [precargadoDe, setPrecargadoDe] = useState('')
+
+  // Al escribir el ROL de un expediente nuevo se precargan propietario, dirección y
+  // profesional del trámite más reciente de ese ROL (ampliaciones, regularizaciones, etc.),
+  // solo en casillas vacías. Si el ROL sigue cambiando, se quita lo que se había precargado.
+  const cambiarRol = (val: string) => {
+    const base = { ...form, rol_avaluo: val }
+    if (!isEdit) {
+      const previo = autoRelleno.current
+      if (previo) {
+        CAMPOS_PROPIEDAD.forEach(k => { if (previo[k] !== undefined && (base[k] ?? '') === previo[k]) base[k] = '' })
+        autoRelleno.current = null
+      }
+      const ultimo = registrosPorRol(val).expedientes[0]
+      if (ultimo) {
+        const puesto: Partial<Record<typeof CAMPOS_PROPIEDAD[number], string>> = {}
+        CAMPOS_PROPIEDAD.forEach(k => {
+          const dato = ultimo[k] ?? ''
+          if (!base[k] && dato) { base[k] = dato; puesto[k] = dato }
+        })
+        autoRelleno.current = puesto
+        setPrecargadoDe(Object.keys(puesto).length ? `Expediente ${ultimo.numero}` : '')
+      } else {
+        setPrecargadoDe('')
+      }
+    }
+    setForm(base)
   }
 
   // Adjunta un archivo a un ítem del checklist
@@ -254,8 +289,31 @@ export function ExpedienteFormPage() {
               <input className={inputCls} value={form.propietario} onChange={e => set('propietario', e.target.value)} placeholder="Nombre completo" required />
             </Field>
             <Field label="Rol de avalúo *">
-              <input className={inputCls} value={form.rol_avaluo} onChange={e => set('rol_avaluo', e.target.value)} placeholder="113-19" required />
+              <input className={inputCls} value={form.rol_avaluo} onChange={e => cambiarRol(e.target.value)} placeholder="113-19" required />
             </Field>
+            {(registrosRol.expedientes.length > 0 || registrosRol.certificados.length > 0) && (
+              <div className="md:col-span-2 rounded-xl border border-green-200 bg-green-50 p-3 text-xs text-green-900">
+                <p className="font-semibold">
+                  Este ROL ya tiene {registrosRol.expedientes.length} expediente{registrosRol.expedientes.length !== 1 ? 's' : ''}
+                  {' '}y {registrosRol.certificados.length} certificado{registrosRol.certificados.length !== 1 ? 's' : ''} registrado{registrosRol.certificados.length !== 1 ? 's' : ''}.
+                </p>
+                {registrosRol.expedientes.length > 0 && (
+                  <ul className="mt-1.5 space-y-0.5">
+                    {registrosRol.expedientes.slice(0, 5).map(e => (
+                      <li key={e.id}>
+                        <span className="font-mono">{e.numero}</span> · {e.tipo_tramite.replace(/_/g, ' ')} · {e.ano} · {ESTADO_CONFIG[e.estado]?.label ?? e.estado} · {e.propietario}
+                      </li>
+                    ))}
+                    {registrosRol.expedientes.length > 5 && <li>… y {registrosRol.expedientes.length - 5} más</li>}
+                  </ul>
+                )}
+                {precargadoDe && (
+                  <p className="mt-1.5 text-green-700">
+                    Se precargaron los datos vacíos (propietario, dirección, profesional) desde el {precargadoDe}. Puedes corregirlos.
+                  </p>
+                )}
+              </div>
+            )}
             <div className="md:col-span-2">
               <Field label="Dirección">
                 <input className={inputCls} value={form.direccion} onChange={e => set('direccion', e.target.value)} placeholder="Calle y número" />
