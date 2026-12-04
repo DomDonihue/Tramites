@@ -1,7 +1,7 @@
 import { Expediente, Usuario, Documento, Desarchivo, Certificado, Solicitante } from '../types'
 import {
   spCreateExpediente, spUpdateExpediente, spDeleteExpediente,
-  spCreateCertificado, spUpdateCertificado, spDeleteCertificado,
+  spCreateCertificado, spUpdateCertificado, spUpdateCertificadoEntrega, spDeleteCertificado,
   spCreateDesarchivo,
   spCreateUsuario, spUpdateUsuario, spDeleteUsuario,
   spUpsertSolicitante,
@@ -440,13 +440,26 @@ export const db = {
     }).catch(console.warn)
     return nuevo
   },
-  updateCertificado: (id: string, data: Partial<Certificado>) => {
+  updateCertificado: (id: string, data: Partial<Certificado>, onError?: (msg: string) => void) => {
     certificadosStore = certificadosStore.map(c =>
       c.id === id ? { ...c, ...data, updated_at: new Date().toISOString() } : c
     )
     lsSave('dom_certificados', certificadosStore)
     const cert = certificadosStore.find(c => c.id === id)
-    if (cert?.sp_id) spUpdateCertificado(cert.sp_id, cert).catch(console.warn)
+    if (cert?.sp_id) {
+      // Si solo cambia la entrega se envían solo esas columnas: un PATCH con todas
+      // falla completo si alguna columna no existe en la lista de SharePoint.
+      const soloEntrega = Object.keys(data).every(k => k === 'estado' || k === 'fecha_entrega')
+      const envio = soloEntrega
+        ? spUpdateCertificadoEntrega(cert.sp_id, cert.estado, cert.fecha_entrega)
+        : spUpdateCertificado(cert.sp_id, cert)
+      envio.catch(e => {
+        console.warn(e)
+        onError?.(String(e?.message ?? e))
+      })
+    } else {
+      onError?.('Este certificado aún no está sincronizado con SharePoint; el cambio solo quedó en este equipo.')
+    }
     return cert
   },
   deleteCertificado: (id: string) => {

@@ -247,7 +247,7 @@ export function CertificadosPage({ nuevo = false }: { nuevo?: boolean } = {}) {
       })
     }
     if (editTarget) {
-      db.updateCertificado(editTarget.id, form)
+      db.updateCertificado(editTarget.id, form, msg => addToast(`No se guardó en SharePoint: ${msg.slice(0, 180)}`, 'error'))
       addToast('Certificado actualizado.', 'success')
       setEditTarget(null)
     } else {
@@ -263,7 +263,7 @@ export function CertificadosPage({ nuevo = false }: { nuevo?: boolean } = {}) {
     db.updateCertificado(c.id, {
       estado: 'ENTREGADO',
       fecha_entrega: c.fecha_entrega || new Date().toISOString().slice(0,10),
-    })
+    }, msg => addToast(`No se guardó en SharePoint: ${msg.slice(0, 180)}`, 'error'))
     refresh()
     addToast('Marcado como entregado.', 'success')
   }

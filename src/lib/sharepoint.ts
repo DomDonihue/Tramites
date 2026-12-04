@@ -43,6 +43,7 @@ function spToCert(f:Record<string,unknown>,spId:string):Certificado{return{id:St
 export async function spGetCertificados():Promise<Certificado[]>{const data=await spFetch(`${listItems('Certificados')}?$top=5000&$orderby=Id desc`);return(data.value??[]).map((item:any)=>spToCert(item,item.Id))}
 export async function spCreateCertificado(c:Partial<Certificado>):Promise<string>{const data=await spFetch(listItems('Certificados'),'POST',certToSP(c));return String(data.Id)}
 export async function spUpdateCertificado(spId:string,c:Partial<Certificado>):Promise<void>{await spFetch(listItem('Certificados',spId),'PATCH',certToSP(c))}
+export async function spUpdateCertificadoEntrega(spId:string,estado:string,fechaEntrega?:string):Promise<void>{await spFetch(listItem('Certificados',spId),'PATCH',{Estado:estado,FechaEntrega:dateOrNull(fechaEntrega)})}
 export async function spDeleteCertificado(spId:string):Promise<void>{await spDelete(listItem('Certificados',spId))}
 export async function spBorrarTodosCertificados(onProgress?:(done:number,total:number)=>void):Promise<{borrados:number;total:number}>{let borrados=0,total=0;for(;;){const data=await spFetch(`${listItems('Certificados')}?$select=Id&$top=1000`);const items:{Id:number}[]=data?.value??[];if(!items.length)break;total+=items.length;for(const it of items){await spDelete(listItem('Certificados',String(it.Id)));borrados++;onProgress?.(borrados,total)}}return{borrados,total}}
 
