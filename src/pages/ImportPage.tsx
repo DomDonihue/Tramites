@@ -322,6 +322,12 @@ export function ImportPage() {
       : s + f.records.length
   , 0)
 
+  // Lo que realmente entrará: los certificados duplicados se omiten al importar.
+  const totalOmitidos = files.reduce((s, f) =>
+    f.type === 'matriz' ? s : s + separarDuplicados(f.records, db.getCertificados()).duplicados
+  , 0)
+  const totalNuevos = totalRecords - totalOmitidos
+
   return (
     <div className="p-6 max-w-3xl mx-auto space-y-6">
       <div>
@@ -494,7 +500,7 @@ export function ImportPage() {
         >
           {importing
             ? <><Loader size={16} className="animate-spin"/> Importando...</>
-            : <><CheckCircle size={16}/> Importar {totalRecords} registros a la app</>
+            : <><CheckCircle size={16}/> Importar {totalNuevos} registros nuevos{totalOmitidos > 0 ? ` (${totalOmitidos} duplicados se omiten)` : ''}</>
           }
         </button>
       )}
