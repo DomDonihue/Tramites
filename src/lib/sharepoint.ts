@@ -17,7 +17,7 @@ async function getToken(): Promise<string> {
 
 async function spFetch(path: string, method = 'GET', body?: unknown) {
   const token = await getToken()
-  const res = await fetch(`${SITE_URL}/_api${path}`, { method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/json;odata=nometadata', 'Content-Type': 'application/json;odata=nometadata' }, body: body ? JSON.stringify(body) : undefined })
+  const res = await fetch(`${SITE_URL}/_api${path}`, { method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/json;odata=nometadata', 'Content-Type': 'application/json;odata=nometadata', ...(method === 'PATCH' ? { 'IF-MATCH': '*' } : {}) }, body: body ? JSON.stringify(body) : undefined })
   if (!res.ok) throw new Error(`SP ${res.status}: ${await res.text()}`)
   if (res.status === 204) return null
   return res.json()
