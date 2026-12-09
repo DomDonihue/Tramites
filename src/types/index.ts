@@ -124,6 +124,8 @@ export interface Certificado {
   afectacion_ensanche?: boolean
   afectacion_apertura?: boolean
   vias_afectadas?: string
+  // Datos propios de cada tipo (urbanización, zonificación, ruralidad, vivienda social, firmante). Se guarda como JSON.
+  detalle?: Record<string, string>
   // Pago
   estado_pago?: EstadoPago   // sin valor = sin costo / no aplica
   total_derechos?: number

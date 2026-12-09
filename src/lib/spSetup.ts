@@ -54,13 +54,13 @@ async function createList(name: string): Promise<void> {
 
 type ColDef = {
   name: string
-  type: 'text' | 'number' | 'dateTime' | 'boolean' | 'choice'
+  type: 'text' | 'note' | 'number' | 'dateTime' | 'boolean' | 'choice'
   choices?: string[]
 }
 
-// FieldTypeKind: Text=2, Number=9, DateTime=4, Boolean=8, Choice=6
+// FieldTypeKind: Text=2, Note=3, Number=9, DateTime=4, Boolean=8, Choice=6
 const FIELD_KIND: Record<ColDef['type'], number> = {
-  text: 2, number: 9, dateTime: 4, boolean: 8, choice: 6,
+  text: 2, note: 3, number: 9, dateTime: 4, boolean: 8, choice: 6,
 }
 
 async function addColumn(listName: string, col: ColDef): Promise<void> {
@@ -145,6 +145,7 @@ const COLS_CERTIFICADOS: ColDef[] = [
   { name: 'AfectacionEnsanche', type: 'boolean' },
   { name: 'AfectacionApertura', type: 'boolean' },
   { name: 'ViasAfectadas',    type: 'text' },
+  { name: 'DatosExtra',       type: 'note' },
 ]
 
 const COLS_SOLICITANTE: ColDef[] = [

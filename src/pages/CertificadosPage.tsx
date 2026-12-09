@@ -11,6 +11,7 @@ import { useToast } from '../hooks/useToast'
 import { ToastContainer } from '../components/ui/Toast'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { PrintCertificado } from '../components/certificados/PrintCertificado'
+import { DatosCertificado, TIPOS_CON_DATOS } from '../components/certificados/DatosCertificado'
 import { diasHabilesTranscurridos, nivelSemaforoCert, fechaEntregaEstimada, hoyISO } from '../lib/diasHabiles'
 import { formatRut, validarRut, rutIncompleto } from '../lib/rut'
 import { separarDireccion } from '../lib/direccion'
@@ -446,6 +447,11 @@ export function CertificadosPage({ nuevo = false }: { nuevo?: boolean } = {}) {
               <h2 className="text-xs font-bold text-gray-400 uppercase tracking-wide mb-3">Número asignado</h2>
               <Field label="N° asignado al predio" value={form.numero_asignado??''} onChange={v => set('numero_asignado',v)} placeholder="Ej: 452"/>
             </div>
+          )}
+
+          {/* Datos propios del tipo (urbanización, zonificación, ruralidad, vivienda social) y firmante */}
+          {TIPOS_CON_DATOS.includes(form.tipo) && (
+            <DatosCertificado tipo={form.tipo} detalle={form.detalle ?? {}} onChange={d => set('detalle', d)} />
           )}
 
           {/* Afectación (tipo AFECTACION) */}

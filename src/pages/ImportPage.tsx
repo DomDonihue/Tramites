@@ -16,17 +16,22 @@ function claveCert(c: RegCert): string {
 
 // Separa lo nuevo de lo que ya existe. Si el mismo dato aparece 2 veces en el Excel y el
 // sistema ya tiene 1, entra solo 1: se descuentan las copias existentes una por una.
-function separarDuplicados<T extends RegCert>(records: T[], existentes: RegCert[]) {
-  const disponibles = new Map<string, number>()
-  existentes.forEach(c => { const k = claveCert(c); disponibles.set(k, (disponibles.get(k) ?? 0) + 1) })
+function separarDuplicados<T extends RegCert & { created_by?: string }>(records: T[], existentes: Certificado[]) {
+  const disponibles = new Map<string, Certificado[]>()
+  existentes.forEach(c => { const k = claveCert(c); disponibles.set(k, [...(disponibles.get(k) ?? []), c]) })
   const nuevos: T[] = []
+  const completar: { id: string; created_by: string }[] = []
   let duplicados = 0
   for (const r of records) {
-    const k = claveCert(r)
-    const n = disponibles.get(k) ?? 0
-    if (n > 0) { disponibles.set(k, n - 1); duplicados++ } else nuevos.push(r)
+    const lista = disponibles.get(claveCert(r))
+    const existente = lista?.shift()
+    if (existente) {
+      duplicados++
+      // El certificado ya estaba cargado sin responsable: se completa con el del Excel.
+      if (!existente.created_by && r.created_by) completar.push({ id: existente.id, created_by: r.created_by })
+    } else nuevos.push(r)
   }
-  return { nuevos, duplicados }
+  return { nuevos, duplicados, completar }
 }
 
 // ── Mapeo de tipos del Excel → tipos internos ─────────────────────────────────
@@ -118,6 +123,7 @@ function parseInformesPrevios(rows: Record<string, unknown>[]): Omit<Certificado
       otros_descripcion: undefined, numero_domicilio: undefined, manzana: undefined,
       lote: undefined, numero_asignado: undefined, total_derechos: undefined,
       giro_municipal: undefined, fecha_pago: undefined, funcionario: undefined,
+      created_by: String(r['Responsable '] ?? r['Responsable'] ?? r['RESPONSABLE'] ?? '').trim() || undefined,
     }))
 }
 
@@ -242,7 +248,7 @@ interface ParsedFile {
 export function ImportPage() {
   const [files, setFiles]       = useState<ParsedFile[]>([])
   const [importing, setImporting] = useState(false)
-  const [result, setResult]     = useState<{ ok: number; err: number; expeds?: number; duplicados?: number } | null>(null)
+  const [result, setResult]     = useState<{ ok: number; err: number; expeds?: number; duplicados?: number; completados?: number } | null>(null)
   const [confirmLimpiar, setConfirmLimpiar] = useState(false)
   const [totalActual, setTotalActual] = useState(() => db.getCertificados().length)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -297,20 +303,21 @@ export function ImportPage() {
 
   const handleImport = async () => {
     setImporting(true)
-    let ok = 0, err = 0, expeds = 0, duplicados = 0
+    let ok = 0, err = 0, expeds = 0, duplicados = 0, completados = 0
     for (const f of files) {
       if (f.type === 'matriz') {
         const todos = [...(f.historico ?? []), ...(f.permisos ?? [])]
         expeds += db.bulkImportExpedientes(todos)
       } else {
-        const { nuevos, duplicados: d } = separarDuplicados(f.records, db.getCertificados())
+        const { nuevos, duplicados: d, completar } = separarDuplicados(f.records, db.getCertificados())
         duplicados += d
+        completar.forEach(c => { db.updateCertificado(c.id, { created_by: c.created_by }); completados++ })
         for (const rec of nuevos) {
           try { db.createCertificado(rec); ok++ } catch { err++ }
         }
       }
     }
-    setResult({ ok, err, expeds, duplicados })
+    setResult({ ok, err, expeds, duplicados, completados })
     setFiles([])
     setTotalActual(db.getCertificados().length)
     setImporting(false)
@@ -520,6 +527,7 @@ export function ImportPage() {
               {result.ok > 0 && result.expeds ? ` · ${result.ok} certificados` : ''}
               {result.err > 0 && ` · ${result.err} con error`}
               {!!result.duplicados && ` · ${result.duplicados} duplicados omitidos`}
+              {!!result.completados && ` · ${result.completados} responsables completados en certificados ya cargados`}
             </p>
             <p className="text-xs mt-0.5">
               {result.expeds
