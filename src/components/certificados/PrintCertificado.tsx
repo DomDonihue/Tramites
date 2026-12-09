@@ -25,107 +25,101 @@ const tdCell = 'border border-gray-400 px-1.5 py-1 text-[10px]'
 const thCell = 'border border-gray-400 px-1.5 py-1 text-[10px] font-bold bg-amber-100'
 
 /* ══════════════════════════════════════════════
-   CERTIFICADO DE NÚMERO  (Formulario 5.5)
+   CERTIFICADO DE NÚMERO  (formato que se entrega en la Dirección de Obras)
 ══════════════════════════════════════════════ */
+const DOM_NOMBRE = 'Matias Espinoza Brizuela'
+const DOM_CARGO = 'Director de obras (s)'
+
+const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre']
+const UNIDADES = ['','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce','trece','catorce','quince','dieciséis','diecisiete','dieciocho','diecinueve','veinte','veintiuno','veintidós','veintitrés','veinticuatro','veinticinco','veintiséis','veintisiete','veintiocho','veintinueve']
+const DECENAS = ['','','','treinta','cuarenta','cincuenta','sesenta','setenta','ochenta','noventa']
+
+function palabras(n: number): string {
+  if (n < 30) return UNIDADES[n]
+  const d = Math.floor(n / 10), u = n % 10
+  return u ? `${DECENAS[d]} y ${UNIDADES[u]}` : DECENAS[d]
+}
+
+// "2026-12-07" → "siete días del mes de diciembre del año dos mil veintiséis"
+function fechaEnLetras(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
+  const dia = palabras(d).replace(/veintiuno$/, 'veintiún').replace(/uno$/, 'un')
+  const anio = y >= 2000 && y < 2100 ? `dos mil${y > 2000 ? ' ' + palabras(y - 2000) : ''}` : String(y)
+  return `${dia} ${d === 1 ? 'día' : 'días'} del mes de ${MESES[m - 1]} del año ${anio}`
+}
+
+const iniciales = (nombre?: string) => (nombre ?? '').split(/\s+/).filter(Boolean).map(p => p[0]).join('')
+
 function CertNumero({ cert }: Props) {
+  const hoy = new Date()
+  const hoyISO = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`
+  // Si ya se entregó, la fecha de emisión es la de entrega; si no, la de hoy.
+  const emision = cert.estado === 'ENTREGADO' && cert.fecha_entrega ? cert.fecha_entrega : hoyISO
+  const autor = iniciales(cert.created_by || cert.funcionario).toLowerCase()
+  const calle = [cert.direccion, cert.numero_domicilio ? `N°${cert.numero_domicilio}` : ''].filter(Boolean).join(' ')
+  const Casilla = ({ marcada, texto }: { marcada: boolean; texto: string }) => (
+    <span className="inline-flex items-center gap-4">
+      <span className="inline-flex w-[22px] h-[18px] border border-gray-800 items-center justify-center text-[13px] font-bold leading-none">{marcada ? 'X' : ''}</span>
+      <span className="font-bold text-[13px]">{texto}</span>
+    </span>
+  )
+
   return (
-    <div className="bg-white p-8 max-w-[210mm] mx-auto text-gray-900 font-sans text-sm print:p-6">
-      {/* Formulario ref */}
-      <div className="flex justify-between text-[9px] text-gray-500 mb-1">
-        <span>FORMULARIO 5.5.</span>
-        <span>(C.N. - 1.4.4./130)</span>
+    <div className="bg-white mx-auto text-black font-serif max-w-[210mm] min-h-[297mm] px-[18mm] py-[14mm] flex flex-col print:p-[14mm] print:min-h-0 print:h-[265mm]"
+      style={{ fontFamily: '"Times New Roman", Times, serif' }}>
+
+      {/* Encabezado */}
+      <div className="relative min-h-[40mm]">
+        <img src={`${import.meta.env.BASE_URL}escudo-donihue.png`} alt="Escudo de Doñihue" className="absolute left-0 top-0 h-[34mm] w-auto" />
+        <p className="absolute right-0 top-[8mm] font-bold italic text-[15px]">N°{cert.numero}</p>
+        <p className="absolute left-0 right-0 top-[14mm] text-center font-bold text-[13px] pl-[24mm]">CERTIFICADO DE NÚMERO</p>
+      </div>
+      <p className="mt-[6mm] text-center font-bold text-[13px] uppercase">Dirección de Obras - I. Municipalidad de {MUNICIPALIDAD}</p>
+
+      {/* Urbano / Rural */}
+      <div className="mt-[3mm] flex justify-center gap-[34mm]">
+        <Casilla marcada={cert.urbano_rural === 'URBANO'} texto="URBANO" />
+        <Casilla marcada={cert.urbano_rural === 'RURAL'} texto="RURAL" />
       </div>
 
-      {/* Título */}
-      <h1 className="text-center text-xl font-bold uppercase mb-1">Certificado de Número</h1>
-      <p className="text-center text-xs font-semibold mb-4">DIRECCIÓN DE OBRAS — I. MUNICIPALIDAD DE: {MUNICIPALIDAD}</p>
+      {/* Cuerpo */}
+      <p className="mt-[16mm] text-[15px] leading-[1.7] text-justify indent-[14mm]">
+        El director de Obras Municipales que suscribe certifica que, al predio ubicado en{' '}
+        <b>{calle || '****'}</b> al lote<b>{cert.lote || '****'}</b> de la <b>manzana {cert.manzana || '****'}</b>,
+        Localidad o loteo {cert.localidad || MUNICIPALIDAD}, Rol de Avalúo SII <b>N°{cert.rol_avaluo || '****'}</b>,
+        le ha sido asignado el <b>Número:</b>
+      </p>
 
-      {/* Header con N° solicitud / certificado */}
-      <div className="flex gap-4 mb-4">
-        <div className="flex-1 border border-gray-400 p-2 text-xs">
-          <span className="text-gray-500">Municipalidad de {MUNICIPALIDAD}</span>
+      <div className="mt-[12mm] flex justify-center">
+        <div className="min-w-[60mm] border border-gray-400 px-8 py-3 text-center font-bold text-[18px]">
+          {cert.numero_asignado || ''}
         </div>
-        <div className="w-40 space-y-1">
-          <div className={headerBox}><span className="text-gray-500">SOLICITUD N°</span><br/><strong>{cert.numero}</strong></div>
-          <div className={headerBox}><span className="text-gray-500">FECHA</span><br/><strong>{fmtDate(cert.fecha)}</strong></div>
-          <div className={headerBox}><span className="text-gray-500">CERTIFICADO N°</span><br/><strong>{cert.numero}</strong></div>
-          <div className={headerBox}><span className="text-gray-500">FECHA</span><br/><strong>{fmtDate(cert.fecha)}</strong></div>
-        </div>
       </div>
 
-      {/* Región y urbano/rural */}
-      <div className="flex gap-6 mb-4 items-center text-xs">
-        <span>REGIÓN: <strong>{REGION}</strong></span>
-        <label className="flex items-center gap-1">
-          <span className={`w-3 h-3 border border-gray-500 inline-flex items-center justify-center text-[8px] ${cert.urbano_rural==='URBANO'?'bg-gray-700 text-white':''}`}>
-            {cert.urbano_rural==='URBANO'?'✓':''}
-          </span> URBANO
-        </label>
-        <label className="flex items-center gap-1">
-          <span className={`w-3 h-3 border border-gray-500 inline-flex items-center justify-center text-[8px] ${cert.urbano_rural==='RURAL'?'bg-gray-700 text-white':''}`}>
-            {cert.urbano_rural==='RURAL'?'✓':''}
-          </span> RURAL
-        </label>
-      </div>
+      <p className="mt-[12mm] text-[15px] leading-[1.7] text-justify indent-[14mm]">
+        Se extiende el presente certificado a petición del interesado para ser presentado con los fines que estime conveniente.
+      </p>
 
-      {/* Cuerpo del certificado */}
-      <div className="text-xs mb-6 leading-relaxed">
-        <p>
-          El Director de Obras Municipales que suscribe certifica que al predio ubicado en calle/camino{' '}
-          <span className="border-b border-gray-400 inline-block min-w-[180px] font-semibold">
-            {cert.direccion || ''}
-          </span>{' '}
-          N°{' '}
-          <span className="border-b border-gray-400 inline-block min-w-[60px] font-semibold">
-            {cert.numero_domicilio || ''}
-          </span>
-        </p>
-        <p className="mt-2">
-          correspondiente al lote N°{' '}
-          <span className="border-b border-gray-400 inline-block min-w-[50px] font-semibold">{cert.lote || ''}</span>{' '}
-          manzana{' '}
-          <span className="border-b border-gray-400 inline-block min-w-[60px] font-semibold">{cert.manzana || ''}</span>{' '}
-          localidad o loteo{' '}
-          <span className="border-b border-gray-400 inline-block min-w-[120px] font-semibold">{cert.localidad || ''}</span>
-        </p>
-        <p className="mt-2">
-          Rol de Avalúo N°{' '}
-          <span className="border-b border-gray-400 inline-block min-w-[80px] font-semibold">{cert.rol_avaluo || ''}</span>{' '}
-          le ha sido asignado el número:{' '}
-          <span className="border border-gray-400 inline-block min-w-[80px] px-2 py-0.5 font-bold text-base text-center">
-            {cert.numero_asignado || ''}
-          </span>
-        </p>
-        {cert.anotaciones && (
-          <p className="mt-3 text-gray-600 italic">{cert.anotaciones}</p>
-        )}
-      </div>
+      <p className="mt-[9mm] text-[15px] leading-[1.7] text-justify indent-[14mm] font-bold italic">
+        Emitido en {MUNICIPALIDAD}, a {fechaEnLetras(emision)}. -
+      </p>
 
-      {/* Pago de derechos */}
-      <div className="mb-8">
-        <div className={`${thCell} w-full`}>PAGO DE DERECHOS</div>
-        <table className="w-full border-collapse">
-          <tbody>
-            <tr>
-              <td className={`${tdCell} w-2/3`}>TOTAL DERECHOS MUNICIPALES (Art. 130 N°9 L.G.U.C.)</td>
-              <td className={`${tdCell} font-semibold`}>$ {cert.total_derechos?.toLocaleString('es-CL') ?? ''}</td>
-            </tr>
-            <tr>
-              <td className={tdCell}>GIRO DE INGRESO MUNICIPAL N° <strong>{cert.giro_municipal ?? ''}</strong></td>
-              <td className={tdCell}>FECHA: {fmtDate(cert.fecha_pago)}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <p className="mt-[8mm] text-[13px] italic">VIGENCIA DEL CERTIFICADO: DOCE MESES</p>
 
       {/* Firma */}
-      <div className="flex justify-end mt-12">
-        <div className="text-center">
-          <div className="border-t border-gray-700 w-56 pt-1">
-            <p className="text-xs font-bold uppercase">{DOM_DIRECTOR}</p>
-            <p className="text-[10px] text-gray-500">FIRMA Y TIMBRE</p>
+      <div className="mt-auto pt-[22mm] flex justify-end">
+        <div className="text-center w-[80mm]">
+          <div className="border-t border-gray-800 pt-1">
+            <p className="font-bold italic text-[14px]">{DOM_NOMBRE}</p>
+            <p className="font-bold italic text-[14px]">{DOM_CARGO}</p>
           </div>
         </div>
+      </div>
+
+      {/* Pie */}
+      <div className="mt-[10mm] text-[10px] leading-tight">
+        <p><b>{iniciales(DOM_NOMBRE)}</b>{autor ? <i>/{autor}</i> : null}</p>
+        <p>C.c. Archivo D.O.M.</p>
       </div>
     </div>
   )
