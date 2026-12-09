@@ -133,7 +133,7 @@ const COLS_CERTIFICADOS: ColDef[] = [
   { name: 'UrbanoRural',      type: 'choice', choices: ['URBANO','RURAL'] },
   { name: 'NumeroAsignado',   type: 'text' },
   { name: 'FechaEntrega',     type: 'dateTime' },
-  { name: 'Estado',           type: 'choice', choices: ['POR_ENTREGAR','ENTREGADO'] },
+  { name: 'Estado',           type: 'choice', choices: ['BORRADOR','POR_ENTREGAR','ENTREGADO'] },
   { name: 'EstadoPago',       type: 'text' },
   { name: 'TotalDerechos',    type: 'number' },
   { name: 'GiroMunicipal',    type: 'text' },

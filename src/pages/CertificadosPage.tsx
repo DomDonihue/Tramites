@@ -12,6 +12,7 @@ import { ToastContainer } from '../components/ui/Toast'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { PrintCertificado } from '../components/certificados/PrintCertificado'
 import { DatosCertificado, TIPOS_CON_DATOS } from '../components/certificados/DatosCertificado'
+import { datosFaltantes } from '../lib/borradorCert'
 import { diasHabilesTranscurridos, nivelSemaforoCert, fechaEntregaEstimada, hoyISO } from '../lib/diasHabiles'
 import { formatRut, validarRut, rutIncompleto } from '../lib/rut'
 import { separarDireccion } from '../lib/direccion'
@@ -75,6 +76,7 @@ export function CertificadosPage({ nuevo = false }: { nuevo?: boolean } = {}) {
   const [editTarget, setEditTarget] = useState<Certificado | null>(null)
   const [selected, setSelected] = useState<Certificado | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Certificado | null>(null)
+  const [pagoTarget, setPagoTarget] = useState<Certificado | null>(null)
   const [showFilters, setShowFilters]   = useState(false)
   const [filterTipo,       setFilterTipo]       = useState<TipoCertificado | ''>('')
   const [filterEstado,     setFilterEstado]     = useState('')
@@ -236,8 +238,20 @@ export function CertificadosPage({ nuevo = false }: { nuevo?: boolean } = {}) {
     else setView('lista')
   }
 
-  const handleGuardar = () => {
+  const handleGuardar = (comoBorrador = false) => {
     if (!form.solicitante.trim()) { addToast('Ingresa el nombre del solicitante.', 'error'); return }
+    const eraBorrador = editTarget?.estado === 'BORRADOR'
+    // Un certificado nuevo o en borrador solo pasa a "Por entregar" con los datos del profesional completos.
+    // Los ya emitidos (y los importados del Excel) se pueden editar sin esta exigencia.
+    if (!comoBorrador && (!editTarget || eraBorrador)) {
+      const faltan = datosFaltantes(form)
+      if (faltan.length) {
+        addToast(`Faltan datos: ${faltan.join(', ')}. Puedes guardarlo como borrador y completarlo después.`, 'error')
+        return
+      }
+    }
+    const estado = comoBorrador ? 'BORRADOR' : eraBorrador || !editTarget ? 'POR_ENTREGAR' : form.estado
+    const datos = { ...form, estado }
     // Guardar/actualizar solicitante si hay RUT
     if (form.rut_solicitante?.trim()) {
       db.upsertSolicitante({
@@ -248,22 +262,30 @@ export function CertificadosPage({ nuevo = false }: { nuevo?: boolean } = {}) {
       })
     }
     if (editTarget) {
-      db.updateCertificado(editTarget.id, form, msg => addToast(`No se guardó en SharePoint: ${msg.slice(0, 180)}`, 'error'))
-      addToast('Certificado actualizado.', 'success')
+      db.updateCertificado(editTarget.id, datos, msg => addToast(`No se guardó en SharePoint: ${msg.slice(0, 180)}`, 'error'))
+      addToast(comoBorrador ? 'Borrador guardado.' : eraBorrador ? 'Certificado completo: pasó a Por entregar.' : 'Certificado actualizado.', 'success')
       setEditTarget(null)
     } else {
       // Queda registrado qué funcionario ingresó la solicitud
-      db.createCertificado({ ...form, created_by: user?.nombre })
-      addToast('Certificado registrado.', 'success')
+      db.createCertificado({ ...datos, created_by: user?.nombre })
+      addToast(comoBorrador ? 'Borrador guardado.' : 'Certificado registrado.', 'success')
     }
     refresh()
     salirDelForm()
   }
 
-  const marcarEntregado = (c: Certificado) => {
+  // Si el pago quedó pendiente (caja cerrada), se registra al momento de retirar.
+  const pedirEntrega = (c: Certificado) => {
+    if (c.estado_pago === 'POR_PAGAR') setPagoTarget(c)
+    else marcarEntregado(c)
+  }
+
+  const marcarEntregado = (c: Certificado, pagadoAlRetirar = false) => {
+    const hoy = new Date().toISOString().slice(0,10)
     db.updateCertificado(c.id, {
       estado: 'ENTREGADO',
-      fecha_entrega: c.fecha_entrega || new Date().toISOString().slice(0,10),
+      fecha_entrega: c.fecha_entrega || hoy,
+      ...(pagadoAlRetirar ? { estado_pago: 'PAGADO' as const, fecha_pago: hoy } : {}),
     }, msg => addToast(`No se guardó en SharePoint: ${msg.slice(0, 180)}`, 'error'))
     refresh()
     addToast('Marcado como entregado.', 'success')
@@ -545,10 +567,16 @@ export function CertificadosPage({ nuevo = false }: { nuevo?: boolean } = {}) {
           </div>
 
           <div className="flex gap-3 pb-6">
-            <button onClick={handleGuardar}
+            <button onClick={() => handleGuardar(false)}
               className="flex items-center gap-2 px-6 py-2.5 bg-dom-navy text-white text-sm font-medium rounded-xl hover:bg-dom-navy-dark">
-              <Check size={15}/> {editTarget ? 'Guardar cambios' : 'Registrar solicitud'}
+              <Check size={15}/> {editTarget?.estado === 'BORRADOR' ? 'Completar y pasar a Por entregar' : editTarget ? 'Guardar cambios' : 'Registrar solicitud'}
             </button>
+            {(!editTarget || editTarget.estado === 'BORRADOR') && (
+              <button onClick={() => handleGuardar(true)}
+                className="px-5 py-2.5 text-sm font-medium border border-amber-400 text-amber-700 rounded-xl hover:bg-amber-50">
+                Guardar como borrador
+              </button>
+            )}
             <button onClick={salirDelForm}
               className="px-4 py-2.5 text-sm border border-gray-200 rounded-xl hover:bg-gray-50 text-gray-600">
               Cancelar
@@ -563,6 +591,10 @@ export function CertificadosPage({ nuevo = false }: { nuevo?: boolean } = {}) {
   return (
     <div className="p-6 max-w-full mx-auto">
       <ToastContainer toasts={toasts} onRemove={removeToast} />
+      <ConfirmDialog open={!!pagoTarget} title="Pago pendiente"
+        message={`El certificado de "${pagoTarget?.solicitante}" figura como "Por pagar". ¿Ya pagó en caja? Se registrará como pagado y se marcará como entregado.`}
+        onConfirm={() => { if (pagoTarget) marcarEntregado(pagoTarget, true); setPagoTarget(null) }}
+        onCancel={() => setPagoTarget(null)}/>
       <ConfirmDialog open={!!deleteTarget} title="Eliminar certificado"
         message={`¿Eliminar la solicitud de "${deleteTarget?.solicitante}"?`}
         onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)}/>
@@ -637,6 +669,7 @@ export function CertificadosPage({ nuevo = false }: { nuevo?: boolean } = {}) {
               <select value={filterEstado} onChange={e => setFilterEstado(e.target.value)}
                 className="w-full px-2.5 py-1.5 text-xs border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-dom-navy/30">
                 <option value="">Todos</option>
+                <option value="BORRADOR">Borrador</option>
                 <option value="POR_ENTREGAR">Por Entregar</option>
                 <option value="ENTREGADO">Entregado</option>
               </select>
@@ -682,7 +715,7 @@ export function CertificadosPage({ nuevo = false }: { nuevo?: boolean } = {}) {
       {/* Banner alertas — solo pestaña activa */}
       {(() => {
         const criticos = todosTab.filter(c =>
-          c.estado === 'POR_ENTREGAR' &&
+          c.estado !== 'ENTREGADO' &&
           nivelSemaforoCert(diasHabilesTranscurridos(c.fecha)) !== 'verde'
         )
         if (criticos.length === 0) return null
@@ -739,10 +772,12 @@ export function CertificadosPage({ nuevo = false }: { nuevo?: boolean } = {}) {
                     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                       c.estado === 'ENTREGADO'
                         ? 'bg-green-100 text-green-700'
-                        : 'bg-amber-100 text-amber-700'
+                        : c.estado === 'BORRADOR'
+                          ? 'bg-slate-200 text-slate-700'
+                          : 'bg-amber-100 text-amber-700'
                     }`}>
                       {c.estado === 'ENTREGADO' ? <Check size={9}/> : null}
-                      {c.estado === 'ENTREGADO' ? 'Entregado' : 'Por Entregar'}
+                      {c.estado === 'ENTREGADO' ? 'Entregado' : c.estado === 'BORRADOR' ? 'Borrador' : 'Por Entregar'}
                     </span>
                     <SemaforoCert fecha={c.fecha} estado={c.estado} />
                     {c.estado_pago && (
@@ -773,7 +808,7 @@ export function CertificadosPage({ nuevo = false }: { nuevo?: boolean } = {}) {
                       <Eye size={11}/> Ver
                     </button>
                     {c.estado === 'POR_ENTREGAR' && (
-                      <button onClick={() => marcarEntregado(c)}
+                      <button onClick={() => pedirEntrega(c)}
                         className="flex items-center gap-1 px-2 py-1 text-xs border border-green-200 rounded hover:bg-green-50 text-green-700"
                         title="Marcar como entregado">
                         <Check size={11}/>

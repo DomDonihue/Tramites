@@ -73,7 +73,7 @@ export type TipoCertificado =
   | 'ZONIFICACION'
   | 'OTROS'
 
-export type EstadoCertificado = 'POR_ENTREGAR' | 'ENTREGADO'
+export type EstadoCertificado = 'BORRADOR' | 'POR_ENTREGAR' | 'ENTREGADO'
 
 // Estado de pago — opcional, solo aplica en certificados con costo
 export type EstadoPago = 'POR_PAGAR' | 'PAGADO'

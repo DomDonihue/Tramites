@@ -12,7 +12,7 @@ function fmtDate(s?: string) {
 
 interface Props { cert: Certificado }
 
-export function PrintCertificado({ cert }: Props) {
+function certificadoSegunTipo(cert: Certificado) {
   if (cert.tipo === 'NUMERO') return <CertNumero cert={cert} />
   if (cert.tipo === 'URBANIZACION') return <CertUrbanizacion cert={cert} />
   if (cert.tipo === 'ZONIFICACION') return <CertZonificacion cert={cert} />
@@ -21,6 +21,22 @@ export function PrintCertificado({ cert }: Props) {
   if (cert.tipo === 'AFECTACION_UTILIDAD_PUBLICA') return <CertAfectacion cert={cert} />
   if (cert.tipo === 'INFORMACIONES_PREVIAS') return <CertInfoPrevias cert={cert} />
   return <CertGenerico cert={cert} />
+}
+
+export function PrintCertificado({ cert }: Props) {
+  const contenido = certificadoSegunTipo(cert)
+  if (cert.estado !== 'BORRADOR') return contenido
+  // Borrador: se puede imprimir para revisión, con la marca de agua sobre todo el documento.
+  return (
+    <div className="relative overflow-hidden">
+      {contenido}
+      <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center" aria-hidden="true">
+        <span className="select-none font-bold tracking-[0.2em] text-[110px] text-red-600/20 -rotate-[35deg] border-[10px] border-red-600/20 px-8 rounded-2xl">
+          BORRADOR
+        </span>
+      </div>
+    </div>
+  )
 }
 
 /* ── Estilos comunes ── */
