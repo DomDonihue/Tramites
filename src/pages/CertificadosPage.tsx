@@ -13,6 +13,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { PrintCertificado } from '../components/certificados/PrintCertificado'
 import { DatosCertificado, TIPOS_CON_DATOS } from '../components/certificados/DatosCertificado'
 import { datosFaltantes } from '../lib/borradorCert'
+import { DatosCip } from '../components/certificados/DatosCip'
 import { diasHabilesTranscurridos, nivelSemaforoCert, fechaEntregaEstimada, hoyISO } from '../lib/diasHabiles'
 import { formatRut, validarRut, rutIncompleto } from '../lib/rut'
 import { separarDireccion } from '../lib/direccion'
@@ -474,6 +475,11 @@ export function CertificadosPage({ nuevo = false }: { nuevo?: boolean } = {}) {
           {/* Datos propios del tipo (urbanización, zonificación, ruralidad, vivienda social) y firmante */}
           {TIPOS_CON_DATOS.includes(form.tipo) && (
             <DatosCertificado tipo={form.tipo} detalle={form.detalle ?? {}} onChange={d => set('detalle', d)} />
+          )}
+
+          {/* Informe Previo: datos del formulario 5.2 del MINVU */}
+          {form.tipo === 'INFORMACIONES_PREVIAS' && (
+            <DatosCip detalle={form.detalle ?? {}} onChange={d => set('detalle', d)} />
           )}
 
           {/* Afectación (tipo AFECTACION) */}

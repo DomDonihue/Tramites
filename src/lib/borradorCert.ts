@@ -17,6 +17,7 @@ const REQUISITOS: Partial<Record<TipoCertificado, Requisito[]>> = {
   VIVIENDA_SOCIAL: [direccion, rol, detalle('superficie', 'Superficie total'),
     detalle('permiso_n', 'N° del Permiso de Edificación'), detalle('recepcion_n', 'N° de la Recepción Definitiva')],
   ZONIFICACION: [direccion, rol, detalle('usos', 'Usos de suelo permitidos')],
+  INFORMACIONES_PREVIAS: [direccion, rol, detalle('zona', 'Zona o subzona en que se emplaza el terreno'), detalle('usos', 'Usos de suelo permitidos')],
 }
 
 /** Nombres de los datos que faltan para poder pasar el certificado de "Borrador" a "Por entregar". */

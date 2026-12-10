@@ -1,4 +1,6 @@
 import { Certificado, TIPO_CERT_LABELS } from '../../types'
+import { Fragment } from 'react'
+import { OBRAS_URBANIZACION } from './cipCampos'
 
 const MUNICIPALIDAD = 'Doñihue'
 const REGION = 'O\'Higgins'
@@ -410,318 +412,206 @@ function CertAfectacion({ cert }: Props) {
 }
 
 /* ══════════════════════════════════════════════
-   CERTIFICADO DE INFORMACIONES PREVIAS (5.2) — 3 páginas
+   CERTIFICADO DE INFORMACIONES PREVIAS — Formulario 5.2 MINVU (3 páginas)
 ══════════════════════════════════════════════ */
-function CipHeader({ cert, page }: { cert: Certificado; page: string }) {
+const cipCel = 'border border-black px-[3px] py-[2px] text-[8px] leading-[1.15] align-middle'
+
+function CTh({ children, className = '', ...r }: React.TdHTMLAttributes<HTMLTableCellElement>) {
+  return <td className={`${cipCel} bg-[#fbd5a6] font-bold ${className}`} {...r}>{children}</td>
+}
+function CTd({ children, className = '', ...r }: React.TdHTMLAttributes<HTMLTableCellElement>) {
+  return <td className={`${cipCel} ${className}`} {...r}>{children}</td>
+}
+function Cb({ on }: { on: boolean }) {
+  return <span className="inline-flex w-[9px] h-[9px] border border-black items-center justify-center text-[8px] font-bold leading-none mr-1 align-middle">{on ? 'X' : ''}</span>
+}
+const CTabla = ({ children }: { children: React.ReactNode }) => (
+  <table className="w-full border-collapse table-fixed mb-[3mm]"><tbody>{children}</tbody></table>
+)
+const CTitulo = ({ children }: { children: React.ReactNode }) => (
+  <p className="text-[10px] font-bold mt-[3mm] mb-[1mm]">{children}</p>
+)
+
+function CipPagina({ n, ultima, children }: { n: number; ultima?: boolean; children: React.ReactNode }) {
   return (
-    <>
-      <div className="flex justify-between text-[9px] text-gray-500 mb-1">
-        <span>FORMULARIO 5.2.</span><span>(C.I.P. - 1.4.4.) {page}/3</span>
+    <div className={`bg-white mx-auto max-w-[210mm] min-h-[297mm] px-[14mm] py-[10mm] text-black font-sans ${ultima ? '' : 'break-after-page'} print:min-h-0`}>
+      <div className="flex justify-between text-[8px] mb-[2mm]">
+        <span>FORMULARIO 5.2.</span><span>(C.I.P. - 1.4.4.) {n}/3</span>
       </div>
-      <h1 className="text-center text-base font-bold uppercase mb-0.5">Certificado de Informaciones Previas</h1>
-      <p className="text-center text-[10px] font-semibold mb-3">DIRECCIÓN DE OBRAS — I. MUNICIPALIDAD DE: {MUNICIPALIDAD}</p>
-      <div className="flex gap-3 mb-3">
-        <div className="flex-1 border border-gray-400 p-1.5 text-[10px]">
-          <div>Municipalidad de {MUNICIPALIDAD}</div>
-          <div className="mt-0.5 text-gray-500">REGIÓN: <strong>{REGION}</strong></div>
-        </div>
-        <div className="w-40 space-y-0.5">
-          <div className={headerBox}><span className="text-gray-500">CERTIFICADO N°</span> <strong>{cert.numero}</strong></div>
-          <div className={headerBox}><span className="text-gray-500">FECHA</span> <strong>{fmtDate(cert.fecha)}</strong></div>
-          <div className={headerBox}><span className="text-gray-500">SOLICITUD N°</span> <strong>{cert.numero}</strong></div>
-          <div className={headerBox}><span className="text-gray-500">FECHA</span> <strong>{fmtDate(cert.fecha)}</strong></div>
-        </div>
-      </div>
-    </>
+      {children}
+    </div>
   )
 }
 
 function CertInfoPrevias({ cert }: Props) {
-  const pg = 'bg-white p-6 max-w-[210mm] mx-auto text-gray-900 font-sans text-[11px] print:p-5'
-  const pb = 'break-after-page'
+  const d = cert.detalle ?? {}
+  const v = (k: string) => d[k] ?? ''
+  const sino = (k: string) => (
+    <><Cb on={v(k) === 'SI'} />SI &nbsp; <Cb on={v(k) === 'NO'} />NO</>
+  )
+  const calle = calleDe(cert)
 
   return (
     <div>
       {/* ─── PÁGINA 1/3 ─── */}
-      <div className={`${pg} ${pb}`}>
-        <CipHeader cert={cert} page="1" />
-
-        {/* 1. Identificación */}
-        <div className="mb-3">
-          <div className={`${thCell} text-[10px]`}>1. IDENTIFICACIÓN DE LA PROPIEDAD</div>
-          <table className="w-full border-collapse">
-            <tbody>
-              <tr>
-                <td className={`${thCell} w-1/2`}>CALLE / CAMINO</td>
-                <td className={tdCell} colSpan={3}>{cert.direccion || ''} {cert.numero_domicilio || ''}</td>
-              </tr>
-              <tr>
-                <td className={thCell}>LOTEO / LOCALIDAD</td>
-                <td className={tdCell}>{cert.localidad || ''}</td>
-                <td className={thCell}>MANZANA</td>
-                <td className={tdCell}>{cert.manzana || ''}</td>
-              </tr>
-              <tr>
-                <td className={thCell}>LOTE N°</td>
-                <td className={tdCell}>{cert.lote || ''}</td>
-                <td className={thCell}>ROL S.I.I. N°</td>
-                <td className={tdCell}>{cert.rol_avaluo || ''}</td>
-              </tr>
-              <tr>
-                <td className={thCell}>N° DOMICILIO ASIGNADO</td>
-                <td className={tdCell} colSpan={3}><strong>{cert.numero_asignado || ''}</strong></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* 2. Instrumentos planificación */}
-        <div className="mb-3">
-          <div className={`${thCell} text-[10px]`}>2. INSTRUMENTO(S) DE PLANIFICACIÓN TERRITORIAL APLICABLE(S)</div>
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                <th className={`${thCell} w-[55%]`}>INSTRUMENTO</th>
-                <th className={thCell}>NOMBRE</th>
-                <th className={thCell}>FECHA</th>
-              </tr>
-            </thead>
-            <tbody>
-              {['PLAN REGULADOR INTERCOMUNAL O METROPOLITANO','PLAN REGULADOR COMUNAL','PLAN SECCIONAL','PLANO SECCIONAL'].map(r => (
-                <tr key={r}><td className={tdCell}>{r}</td><td className={`${tdCell} h-5`}></td><td className={`${tdCell} h-5`}></td></tr>
-              ))}
-            </tbody>
-          </table>
-          <table className="w-full border-collapse mt-0.5">
-            <tbody>
-              <tr>
-                <td className={`${thCell} text-center`} colSpan={3}>ÁREA DONDE SE UBICA EL TERRENO</td>
-              </tr>
-              <tr>
-                <td className={`${tdCell} text-center`}>☐ URBANA</td>
-                <td className={`${tdCell} text-center`}>☐ EXTENSIÓN URBANA</td>
-                <td className={`${tdCell} text-center`}>☐ RURAL</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* 3. Afectaciones utilidad pública */}
-        <div className="mb-3">
-          <div className={`${thCell} text-[10px]`}>3. AFECTACIONES POR DECLARACIÓN DE UTILIDAD PÚBLICA (Art. 59 L.G.U.C.)</div>
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                <th className={thCell}>TIPO DE VÍA / ÁREA</th>
-                <th className={thCell}>NOMBRE / DENOMINACIÓN</th>
-                <th className={thCell}>ANCHO (m)</th>
-                <th className={thCell}>AFECTACIÓN (m²)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[1,2,3].map(i=>(
-                <tr key={i}>
-                  <td className={`${tdCell} h-5`}>{i === 1 && cert.vias_afectadas ? cert.vias_afectadas : ''}</td>
-                  <td className={`${tdCell} h-5`}></td>
-                  <td className={`${tdCell} h-5`}></td>
-                  <td className={`${tdCell} h-5`}></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className={`${tdCell} min-h-[20px]`}>
-            ☐ NO EXISTE DECLARATORIA DE UTILIDAD PÚBLICA QUE AFECTE AL PREDIO
+      <CipPagina n={1}>
+        <h1 className="text-center text-[14px] font-bold mt-[4mm]">CERTIFICADO DE INFORMACIONES PREVIAS</h1>
+        <p className="text-center text-[9px] font-bold mt-[2mm]">DIRECCION DE OBRAS - I. MUNICIPALIDAD DE : {MUNICIPALIDAD.toUpperCase()}</p>
+        <div className="flex gap-[6mm] mt-[3mm] mb-[3mm]">
+          <div className="flex-1 text-[9px]">
+            <div className="border border-gray-400 px-2 py-[3px] min-h-[6mm]">{MUNICIPALIDAD}</div>
+            <div className="mt-[2mm] flex items-center gap-2">REGION: <span className="flex-1 border border-gray-400 px-2 py-[3px] min-h-[6mm]">{REGION}</span></div>
+            <div className="mt-[3mm] flex justify-center gap-[24mm] font-bold">
+              <span><Cb on={cert.urbano_rural === 'URBANO'} />URBANO</span>
+              <span><Cb on={cert.urbano_rural === 'RURAL'} />RURAL</span>
+            </div>
+          </div>
+          <div className="w-[36mm] border border-black text-[8px]">
+            {[['CERTIFICADO N°', String(cert.numero)], ['FECHA', fmtDate(cert.fecha)], ['SOLICITUD Nº', String(cert.numero)], ['FECHA', fmtDate(cert.fecha)]].map(([t, val], i) => (
+              <div key={i}>
+                <div className="bg-[#fbd5a6] font-bold text-center border-b border-black px-1">{t}</div>
+                <div className="px-1 min-h-[6mm] text-center font-semibold flex items-center justify-center border-b border-black last:border-b-0">{val}</div>
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* 4. Expropiaciones */}
-        <div className="mb-3">
-          <div className={`${thCell} text-[10px]`}>4. AFECTACIONES POR EXPROPIACIÓN (D.L. 2.186)</div>
-          <div className={`${tdCell} min-h-[24px]`}>
-            ☐ NO EXISTEN EXPROPIACIONES VIGENTES QUE AFECTEN AL PREDIO
-          </div>
-        </div>
-      </div>
+        <CTitulo>1. IDENTIFICACIÓN DE LA PROPIEDAD <span className="font-normal text-[7px]">(CERTIFICADO DE NÚMERO)</span></CTitulo>
+        <CTabla>
+          <tr><CTh colSpan={4}>A LA PROPIEDAD UBICADA EN CALLE</CTh><CTd colSpan={4}>{calle}</CTd></tr>
+          <tr><CTh>LOTEO</CTh><CTd colSpan={3}>{cert.localidad}</CTd><CTh>MANZANA</CTh><CTd>{cert.manzana}</CTd><CTh>LOTE</CTh><CTd>{cert.lote}</CTd></tr>
+          <tr><CTh>ROL S.I.I. N°</CTh><CTd colSpan={3}>{cert.rol_avaluo}</CTd><CTh colSpan={3}>LE HA SIDO ASIGNADO EL N°</CTh><CTd className="font-bold">{cert.numero_asignado}</CTd></tr>
+        </CTabla>
+
+        <CTitulo>2. INSTRUMENTO(S) DE PLANIFICACIÓN TERRITORIAL APLICABLE(S)</CTitulo>
+        <CTabla>
+          {([['PLAN REGULADOR INTERCOMUNAL O METROPOLITANO', 'pri'], ['PLAN REGULADOR COMUNAL', 'prc'], ['PLAN SECCIONAL', 'ps'], ['PLANO SECCIONAL', 'pls']] as const).map(([t, k]) => (
+            <tr key={k}><CTh colSpan={3}>{t}</CTh><CTd colSpan={2}>{v(`${k}_nombre`)}</CTd><CTh className="text-center">FECHA</CTh><CTd colSpan={2}>{v(`${k}_fecha`)}</CTd></tr>
+          ))}
+          <tr><CTh colSpan={8} className="text-center">ÁREA DONDE SE UBICA EL TERRENO</CTh></tr>
+          <tr>
+            <CTd colSpan={3}><Cb on={v('area_terreno') === 'URBANA'} />URBANA</CTd>
+            <CTd colSpan={3}><Cb on={v('area_terreno') === 'EXTENSION_URBANA'} />EXTENSION URBANA</CTd>
+            <CTd colSpan={2}><Cb on={v('area_terreno') === 'RURAL'} />RURAL</CTd>
+          </tr>
+        </CTabla>
+
+        <CTitulo>3. DECLARATORIA DE POSTERGACION DE PERMISO (Art. 117 LGUC)</CTitulo>
+        <CTabla>
+          <tr><CTh colSpan={2}>PLAZO DE VIGENCIA</CTh><CTd colSpan={6}>{v('postergacion_plazo')}</CTd></tr>
+          <tr><CTh colSpan={2}>DECRETO O RESOLUCION Nº</CTh><CTd colSpan={6}>{v('postergacion_decreto')}</CTd></tr>
+          <tr><CTh colSpan={2}>FECHA</CTh><CTd colSpan={6}>{v('postergacion_fecha')}</CTd></tr>
+        </CTabla>
+        <CTabla>
+          <tr><CTh colSpan={6}>4. Deberá acompañar informe sobre calidad de subsuelo (Art. 5.1.15. O.G.U.C.)</CTh>
+            <CTd><Cb on={v('subsuelo') === 'SI'} />SI</CTd><CTd><Cb on={v('subsuelo') === 'NO'} />NO</CTd></tr>
+        </CTabla>
+
+        <p className="text-[10px] font-bold mt-[3mm]">5 &nbsp;NORMAS URBANISTICAS <span className="font-normal text-[8px]">( En caso necesario se adjunta hoja anexa )</span></p>
+        <p className="text-[10px] font-bold mb-[1mm]">5.1 &nbsp;USOS DE SUELO</p>
+        <CTabla>
+          <tr><CTh colSpan={4}>ZONA O SUBZONA EN QUE SE EMPLAZA EL TERRENO</CTh><CTd colSpan={4}>{v('zona')}</CTd></tr>
+          <tr><CTd colSpan={8} className="min-h-[22mm] h-[22mm] align-top"><b>USOS DE SUELOS PERMITIDOS:</b><div className="whitespace-pre-wrap mt-1">{v('usos')}</div></CTd></tr>
+          <tr><CTh colSpan={2} className="text-center">SUPERFICIE PREDIAL MÍNIMA</CTh><CTh colSpan={2} className="text-center">DENSIDAD MÁXIMA</CTh><CTh colSpan={2} className="text-center">ALTURA MÁXIMA EDIF.</CTh><CTh colSpan={2} className="text-center">SISTEMA DE AGRUPAMIENTO</CTh></tr>
+          <tr><CTd colSpan={2} className="h-[6mm]">{v('sup_predial_min')}</CTd><CTd colSpan={2}>{v('densidad_max')}</CTd><CTd colSpan={2}>{v('altura_max')}</CTd><CTd colSpan={2}>{v('agrupamiento')}</CTd></tr>
+          <tr><CTh colSpan={2} className="text-center">COEF. DE CONSTRUCTIBILIDAD</CTh><CTh colSpan={2} className="text-center">COEF. DE OCUPACIÓN DE SUELO</CTh><CTh colSpan={2} className="text-center">OCUPACIÓN PISOS SUPERIORES</CTh><CTh className="text-center">RASANTE</CTh><CTh className="text-center">NIVEL DE APLICACIÓN</CTh></tr>
+          <tr><CTd colSpan={2} className="h-[6mm]">{v('coef_constructibilidad')}</CTd><CTd colSpan={2}>{v('coef_ocupacion')}</CTd><CTd colSpan={2}>{v('ocupacion_pisos_sup')}</CTd><CTd>{v('rasante')}</CTd><CTd>{v('nivel_aplicacion')}</CTd></tr>
+          <tr><CTh colSpan={2} className="text-center">ADOSAMIENTOS</CTh><CTh colSpan={2} className="text-center">DISTANCIAMIENTOS</CTh><CTh colSpan={2} className="text-center">CIERROS</CTh><CTh colSpan={2} className="text-center">OCHAVOS</CTh></tr>
+          <tr><CTd colSpan={2} rowSpan={3} className="h-[14mm] align-top">{v('adosamientos')}</CTd><CTd colSpan={2} rowSpan={3} className="align-top">{v('distanciamientos')}</CTd>
+            <CTh className="text-center">ALTURA</CTh><CTh className="text-center">% TRANSPARENCIA</CTh><CTd colSpan={2} rowSpan={3} className="align-top">{v('ochavos')}</CTd></tr>
+          <tr><CTd className="h-[6mm]">{v('cierros_altura')}</CTd><CTd>{v('cierros_transparencia')}</CTd></tr>
+          <tr><CTd></CTd><CTd></CTd></tr>
+        </CTabla>
+      </CipPagina>
 
       {/* ─── PÁGINA 2/3 ─── */}
-      <div className={`${pg} ${pb}`}>
-        <CipHeader cert={cert} page="2" />
+      <CipPagina n={2}>
+        <CTabla>
+          <tr><CTh colSpan={6}>CESIONES <span className="font-normal">Proporción frente y fondo superficies a ceder para áreas verdes ( Art.2.2.5. N° 2 O.G.U.C.)</span></CTh><CTd colSpan={2}>{v('cesiones')}</CTd></tr>
+          <tr><CTh colSpan={8}>ESTACIONAMIENTOS REQUERIDOS SEGÚN USOS PERMITIDOS</CTh></tr>
+          <tr><CTd colSpan={8} className="h-[18mm] align-top whitespace-pre-wrap">{v('estacionamientos')}</CTd></tr>
+          <tr><CTh colSpan={2} className="text-center">AREA DE RIESGO</CTh><CTh colSpan={2} className="text-center">AREA DE PROTECCION</CTh><CTh colSpan={2} className="text-center">ZONA O INMUEBLE DE CONSERVACIÓN HISTÓRICA</CTh><CTh colSpan={2} className="text-center">ZONA TÍPICA O MONUMENTO NACIONAL</CTh></tr>
+          <tr>
+            {([['riesgo'], ['proteccion'], ['conservacion'], ['zona_tipica']] as const).map(([k]) => (
+              <CTd key={k} colSpan={2} className="h-[16mm] align-top">{sino(k)}<div className="mt-1">(ESPECIFICAR) {v(`${k}_espec`)}</div></CTd>
+            ))}
+          </tr>
+        </CTabla>
 
-        {/* 5. Normas urbanísticas */}
-        <div className="mb-3">
-          <div className={`${thCell} text-[10px]`}>5. NORMAS URBANÍSTICAS APLICABLES AL PREDIO</div>
+        <CTitulo>5.2 &nbsp;LINEAS OFICIALES</CTitulo>
+        {[1, 2, 3, 4].map(i => (
+          <CTabla key={i}>
+            <tr><CTh colSpan={4} className="text-center">POR CALLE</CTh><CTh colSpan={4} className="text-center">TIPO DE VIA</CTh></tr>
+            <tr><CTd colSpan={4} className="h-[6mm]">{v(`lo${i}_calle`)}</CTd><CTd colSpan={4}>{v(`lo${i}_via`)}</CTd></tr>
+            <tr><CTh rowSpan={2}>LINEA OFICIAL</CTh><CTh colSpan={2}>DISTANCIA ENTRE L.O.</CTh><CTd colSpan={2}>{v(`lo${i}_entre`)}</CTd><CTh>ANTEJARDÍN</CTh><CTd colSpan={2}>{v(`lo${i}_antejardin`)}</CTd></tr>
+            <tr><CTh colSpan={2}>DISTANCIA L.O. A EJE CALZADA</CTh><CTd colSpan={2}>{v(`lo${i}_eje`)}</CTd><CTh>CALZADA</CTh><CTd colSpan={2}>{v(`lo${i}_calzada`)}</CTd></tr>
+          </CTabla>
+        ))}
 
-          <div className={`${thCell}`}>5.1 USOS DE SUELO</div>
-          <table className="w-full border-collapse">
-            <tbody>
-              <tr>
-                <td className={`${thCell} w-[45%]`}>ZONA O SUBZONA EN QUE SE EMPLAZA</td>
-                <td className={tdCell}></td>
-              </tr>
-              <tr>
-                <td className={`${tdCell}`} colSpan={2}>
-                  <div className="font-bold text-[9px] mb-0.5">USOS DE SUELO PERMITIDOS:</div>
-                  <div className="min-h-[30px]"></div>
-                </td>
-              </tr>
-              <tr>
-                <td className={`${tdCell}`} colSpan={2}>
-                  <div className="font-bold text-[9px] mb-0.5">USOS DE SUELO PROHIBIDOS:</div>
-                  <div className="min-h-[20px]"></div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
-          <div className={`${thCell} mt-0.5`}>5.2 SUBDIVISIÓN PREDIAL</div>
-          <table className="w-full border-collapse text-[9px]">
-            <thead>
-              <tr>
-                <th className={thCell}>SUPERFICIE PREDIAL MÍN. (m²)</th>
-                <th className={thCell}>FRENTE MÍNIMO (m)</th>
-                <th className={thCell}>DENSIDAD MÁXIMA (viv/há)</th>
-                <th className={thCell}>N° MÁX. VIVIENDAS</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>{[1,2,3,4].map(i=><td key={i} className={`${tdCell} h-5`}></td>)}</tr>
-            </tbody>
-          </table>
-
-          <div className={`${thCell} mt-0.5`}>5.3 EDIFICACIÓN</div>
-          <table className="w-full border-collapse text-[9px]">
-            <thead>
-              <tr>
-                <th className={thCell}>SISTEMA AGRUPAMIENTO</th>
-                <th className={thCell}>ALTURA MÁX. (m / pisos)</th>
-                <th className={thCell}>COEF. CONSTRUCTIB.</th>
-                <th className={thCell}>COEF. OCUP. SUELO</th>
-                <th className={thCell}>OCUP. PISOS SUP.</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>{[1,2,3,4,5].map(i=><td key={i} className={`${tdCell} h-5`}></td>)}</tr>
-            </tbody>
-          </table>
-
-          <div className={`${thCell} mt-0.5`}>5.4 DISTANCIAS MÍNIMAS Y RASANTES</div>
-          <table className="w-full border-collapse text-[9px]">
-            <thead>
-              <tr>
-                <th className={thCell}>RASANTE (°)</th>
-                <th className={thCell}>DISTANCIA MÍN. MEDIANERO (m)</th>
-                <th className={thCell}>ADOSAMIENTO</th>
-                <th className={thCell}>NIVEL APLICACIÓN RASANTE</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>{[1,2,3,4].map(i=><td key={i} className={`${tdCell} h-5`}></td>)}</tr>
-            </tbody>
-          </table>
-
-          <div className={`${thCell} mt-0.5`}>5.5 ANTEJARDÍN Y ESTACIONAMIENTOS</div>
-          <table className="w-full border-collapse text-[9px]">
-            <thead>
-              <tr>
-                <th className={thCell}>ANTEJARDÍN MÍN. (m)</th>
-                <th className={thCell}>ESTACIONAM. RESIDENCIAL</th>
-                <th className={thCell}>ESTACIONAM. COMERCIAL</th>
-                <th className={thCell}>OTRAS EXIGENCIAS</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>{[1,2,3,4].map(i=><td key={i} className={`${tdCell} h-5`}></td>)}</tr>
-            </tbody>
-          </table>
-
-          <div className={`${thCell} mt-0.5`}>5.6 ÁREAS DE RIESGO O PROTECCIÓN</div>
-          <table className="w-full border-collapse">
-            <tbody>
-              <tr>
-                <td className={`${tdCell} min-h-[30px]`} colSpan={2}>
-                  ☐ NO EXISTEN ÁREAS DE RIESGO O PROTECCIÓN QUE AFECTEN AL PREDIO
-                  <div className="min-h-[20px]"></div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+        <CTitulo>5.3 &nbsp;AFECTACION A UTILIDAD PUBLICA</CTitulo>
+        <CTabla>
+          <tr><CTh colSpan={5}>LA PROPIEDAD SE ENCUENTRA AFECTA A DECLARATORIA DE UTILIDAD PÚBLICA (Art. 59)</CTh>
+            <CTd colSpan={2}><Cb on={v('afecta') === 'SI'} />SI</CTd><CTd><Cb on={v('afecta') === 'NO'} />NO</CTd></tr>
+          <tr><CTh>PARQUE</CTh><CTd><Cb on={v('af_parque') === 'Si'} /></CTd><CTh>VIALIDAD</CTh><CTd><Cb on={v('af_vialidad') === 'Si'} /></CTd><CTh>ENSANCHE</CTh><CTd><Cb on={v('af_ensanche') === 'Si'} /></CTd><CTh>APERTURA</CTh><CTd><Cb on={v('af_apertura') === 'Si'} /></CTd></tr>
+          <tr><CTh colSpan={8}>DE LAS SIGUIENTES VIAS</CTh></tr>
+          <tr><CTd colSpan={8} className="h-[22mm] align-top whitespace-pre-wrap">{v('af_vias')}</CTd></tr>
+          <tr><CTh colSpan={8}>GRAFICACION DEL AREA AFECTA A UTILIDAD PUBLICA CON INDICACION DE SUPERFICIE Y DIMENSIONES <span className="font-normal">(parque / vialidad)</span></CTh></tr>
+          <tr><CTd colSpan={8} className="h-[70mm]"></CTd></tr>
+        </CTabla>
+      </CipPagina>
 
       {/* ─── PÁGINA 3/3 ─── */}
-      <div className={pg}>
-        <CipHeader cert={cert} page="3" />
+      <CipPagina n={3} ultima>
+        <CTabla>
+          <tr><CTh colSpan={8}>PERFIL DEL ÁREA AFECTA A OBLIGACIÓN DE URBANIZAR (Art. 2.2.4)</CTh></tr>
+          <tr><CTd colSpan={8} className="h-[90mm]"></CTd></tr>
+        </CTabla>
 
-        {/* 6. Condicionantes */}
-        <div className="mb-3">
-          <div className={`${thCell} text-[10px]`}>6. OTRAS CONDICIONANTES NORMATIVAS</div>
-          <table className="w-full border-collapse">
-            <tbody>
-              <tr>
-                <td className={`${tdCell} min-h-[40px]`}>
-                  <div className="font-bold text-[9px] mb-0.5">NORMAS DE SUBDIVISIÓN Y LOTEO APLICABLES:</div>
-                  <div className="min-h-[30px]"></div>
-                </td>
-              </tr>
-              <tr>
-                <td className={`${tdCell} min-h-[30px]`}>
-                  <div className="font-bold text-[9px] mb-0.5">OTRAS NORMAS (monumentos nacionales, zonas típicas, etc.):</div>
-                  <div className="min-h-[20px]"></div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <p className="text-[9px] font-bold mb-[1mm]">OBRAS DE URBANIZACION DE LAS AREAS AFECTAS A DECLARATORIA (Art. 134º LGUC)</p>
+        <table className="border-collapse w-[90mm] mb-[3mm]"><tbody>
+          <tr><CTh className="text-center">PLANOS O PROYECTOS</CTh></tr>
+          {OBRAS_URBANIZACION.map(([k, label]) => (
+            <tr key={k}><CTd className="h-[5mm]"><Cb on={v(k) === 'Si'} />{label}{k === 'ob_otros' && v('ob_otros_txt') ? `: ${v('ob_otros_txt')}` : ''}</CTd></tr>
+          ))}
+        </tbody></table>
 
-        {/* 7. Observaciones */}
-        <div className="mb-3">
-          <div className={`${thCell} text-[10px]`}>7. OBSERVACIONES</div>
-          <div className={`${tdCell} min-h-[80px] whitespace-pre-wrap`}>
-            {cert.anotaciones || ''}
-          </div>
-        </div>
+        <CTitulo>6.- &nbsp;CARACTERÍSTICAS DE URBANIZACIÓN</CTitulo>
+        <table className="w-full border-collapse mb-[3mm]"><tbody><tr>
+          <CTh>ESTADO DE LA URBANIZACIÓN:</CTh>
+          {([['EJECUTADA', 'urb_ejecutada'], ['RECIBIDA', 'urb_recibida'], ['GARANTIZADA', 'urb_garantizada']] as const).map(([t, k]) => (
+            <Fragment key={k}>
+              <CTh>{t}</CTh>
+              <CTd><Cb on={v(k) === 'SI'} />SI</CTd>
+              <CTd><Cb on={v(k) === 'NO'} />NO</CTd>
+            </Fragment>
+          ))}
+        </tr></tbody></table>
 
-        {/* 8. Vigencia */}
-        <div className="mb-3">
-          <div className={`${thCell} text-[10px]`}>8. VIGENCIA DEL CERTIFICADO</div>
-          <div className={`${tdCell}`}>
-            El presente certificado tiene una vigencia de <strong>36 meses</strong> a contar de su fecha de emisión,
-            de conformidad con el Art. 116° bis de la L.G.U.C.
-          </div>
-        </div>
+        <CTitulo>7.- &nbsp;DOCUMENTOS ADJUNTOS</CTitulo>
+        <CTabla>
+          <tr>
+            <CTd colSpan={3}><Cb on={v('doc_catastro') === 'Si'} />PLANO DE CATASTRO</CTd>
+            <CTd colSpan={3}><Cb on={v('doc_perfiles') === 'Si'} />PERFILES DE CALLES</CTd>
+            <CTd colSpan={2}><Cb on={v('doc_anexo') === 'Si'} />ANEXO NORMAS URBANISTICAS DEL I.P.T.</CTd>
+          </tr>
+        </CTabla>
+        <p className="text-[8px] text-justify mb-[4mm]"><b>NOTA:</b> &nbsp;El presente Certificado mantendrá su validez y vigencia mientras no se publiquen en el Diario Oficial modificaciones al correspondiente instrumento de planificación territorial, o a las disposiciones legales o reglamentarias pertinentes, que afecten las normas urbanísticas aplicables al predio.</p>
 
-        {/* 9. Pago */}
-        <div className="mb-6">
-          <div className={`${thCell} text-[10px]`}>9. PAGO DE DERECHOS MUNICIPALES</div>
-          <table className="w-full border-collapse">
-            <tbody>
-              <tr>
-                <td className={`${tdCell} w-2/3`}>TOTAL DERECHOS MUNICIPALES (Art. 130 N°9 L.G.U.C.)</td>
-                <td className={`${tdCell} font-semibold`}>$ {cert.total_derechos?.toLocaleString('es-CL') ?? ''}</td>
-              </tr>
-              <tr>
-                <td className={tdCell}>GIRO DE INGRESO MUNICIPAL N° <strong>{cert.giro_municipal ?? ''}</strong></td>
-                <td className={tdCell}>FECHA: {fmtDate(cert.fecha_pago)}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <CTabla>
+          <tr><CTh colSpan={6} className="text-[10px]">8.- PAGO DE DERECHOS</CTh><CTd colSpan={2} className="font-semibold">$ {cert.total_derechos?.toLocaleString('es-CL') ?? ''}</CTd></tr>
+          <tr><CTh colSpan={4} className="font-normal">TOTAL DERECHOS MUNICIPALES (Art. 130 N°9 L.G.U.C.)</CTh><CTh className="text-center">N°</CTh><CTd>{v('derechos_n')}</CTd><CTh className="text-center">FECHA</CTh><CTd>{v('derechos_fecha')}</CTd></tr>
+          <tr><CTh colSpan={4} className="font-normal">GIRO DE INGRESO MUNICIPAL</CTh><CTh className="text-center">N°</CTh><CTd>{cert.giro_municipal ?? ''}</CTd><CTh className="text-center">FECHA</CTh><CTd>{cert.fecha_pago ? fmtDate(cert.fecha_pago) : ''}</CTd></tr>
+        </CTabla>
 
-        <p className="text-[9px] text-gray-500 mb-6">
-          Este certificado no autoriza la ejecución de obras. Para efectuar cualquier tipo de construcción,
-          ampliación o demolición se deberá solicitar el permiso de edificación correspondiente conforme a
-          la Ley General de Urbanismo y Construcciones (L.G.U.C.) y su Ordenanza General (O.G.U.C.).
-        </p>
-
-        <div className="flex justify-end mt-8">
-          <div className="text-center">
-            <div className="border-t border-gray-700 w-56 pt-1">
-              <p className="text-[10px] font-bold uppercase">{DOM_DIRECTOR}</p>
-              <p className="text-[9px] text-gray-500">FIRMA Y TIMBRE</p>
+        <div className="flex justify-end mt-[30mm]">
+          <div className="text-center w-[70mm]">
+            <div className="border-t-2 border-black pt-[1px]">
+              <p className="text-[10px] font-bold">DIRECTOR DE OBRAS MUNICIPALES</p>
+              <p className="text-[7px]">FIRMA Y TIMBRE</p>
             </div>
           </div>
         </div>
-      </div>
+      </CipPagina>
     </div>
   )
 }
