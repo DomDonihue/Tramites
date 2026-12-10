@@ -19,14 +19,22 @@ export async function refreshUsuarios(): Promise<void> {
   }
 }
 
+// Certificados que se están subiendo a SharePoint en este momento (automático o masivo).
+// Evita que el envío masivo suba otra vez uno que ya va en camino y quede duplicado.
+const enSincronizacion = new Set<string>()
+
 // Envío masivo de certificados locales a SharePoint
 export async function sincronizarCertificadosToSP(
   onProgress?: (done: number, total: number, ok: number, err: number, lastError?: string) => void
 ): Promise<{ ok: number; err: number; total: number; lastError?: string }> {
-  const pendientes = certificadosStore.filter(c => !c.sp_id)
+  const pendientes = certificadosStore.filter(c => !c.sp_id && !enSincronizacion.has(c.id))
   const total = pendientes.length
   let ok = 0, err = 0, lastError: string | undefined
   for (const c of pendientes) {
+    // Puede haberse subido por su cuenta mientras avanzaba este envío
+    const actual = certificadosStore.find(x => x.id === c.id)
+    if (!actual || actual.sp_id || enSincronizacion.has(c.id)) { onProgress?.(ok + err, total, ok, err, lastError); continue }
+    enSincronizacion.add(c.id)
     try {
       const spId = await spCreateCertificado(c)
       certificadosStore = certificadosStore.map(x => x.id === c.id ? { ...x, sp_id: spId } : x)
@@ -34,11 +42,57 @@ export async function sincronizarCertificadosToSP(
     } catch (e: any) {
       err++
       lastError = e?.message ?? String(e)
+    } finally {
+      enSincronizacion.delete(c.id)
     }
+    // El avance se guarda cada 10: si se interrumpe, no se vuelve a subir lo que ya quedó en SharePoint
+    if ((ok + err) % 10 === 0) lsSave('dom_certificados', certificadosStore)
     onProgress?.(ok + err, total, ok, err, lastError)
   }
   lsSave('dom_certificados', certificadosStore)
   return { ok, err, total, lastError }
+}
+
+// ── Duplicados de certificados ───────────────────────────────────────────────
+const normTxt = (s?: string) => (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim()
+const claveDuplicado = (c: Certificado) =>
+  [c.tipo === 'INFORMACIONES_PREVIAS' ? 'P' : 'G', c.numero, c.tipo, c.fecha, normTxt(c.solicitante), normTxt(c.rol_avaluo)].join('|')
+
+// De cada grupo de copias se conserva la más completa: entregada, con más datos y la más antigua.
+const puntajeCert = (c: Certificado) =>
+  (c.estado === 'ENTREGADO' ? 4 : c.estado === 'BORRADOR' ? 0 : 2) + (c.created_by ? 1 : 0) + (c.detalle ? 1 : 0) + (c.estado_pago ? 1 : 0)
+
+export function buscarDuplicadosCertificados(): { mantener: Certificado; eliminar: Certificado[] }[] {
+  const grupos = new Map<string, Certificado[]>()
+  certificadosStore.forEach(c => { const k = claveDuplicado(c); grupos.set(k, [...(grupos.get(k) ?? []), c]) })
+  const orden = (a: Certificado, b: Certificado) =>
+    puntajeCert(b) - puntajeCert(a) || (Number(a.sp_id) || Infinity) - (Number(b.sp_id) || Infinity)
+  return [...grupos.values()].filter(g => g.length > 1).map(g => {
+    const [mantener, ...eliminar] = [...g].sort(orden)
+    return { mantener, eliminar }
+  })
+}
+
+// Quita las copias repetidas, también de SharePoint. Si una no se puede borrar de ahí, se deja.
+export async function eliminarDuplicadosCertificados(
+  onProgress?: (hechos: number, total: number) => void
+): Promise<{ eliminados: number; err: number; lastError?: string }> {
+  const sobran = buscarDuplicadosCertificados().flatMap(g => g.eliminar)
+  let eliminados = 0, err = 0, lastError: string | undefined
+  for (const c of sobran) {
+    try {
+      if (c.sp_id) await spDeleteCertificado(c.sp_id)
+      certificadosStore = certificadosStore.filter(x => x.id !== c.id)
+      eliminados++
+    } catch (e: any) {
+      err++
+      lastError = e?.message ?? String(e)
+    }
+    if ((eliminados + err) % 25 === 0) lsSave('dom_certificados', certificadosStore)
+    onProgress?.(eliminados + err, sobran.length)
+  }
+  lsSave('dom_certificados', certificadosStore)
+  return { eliminados, err, lastError }
 }
 
 // Carga inicial desde SharePoint (se llama desde App.tsx al montar)
@@ -434,10 +488,11 @@ export const db = {
     }
     certificadosStore = [nuevo, ...certificadosStore]
     lsSave('dom_certificados', certificadosStore)
+    enSincronizacion.add(nuevo.id)
     spCreateCertificado(nuevo).then(spId => {
       certificadosStore = certificadosStore.map(c => c.id === nuevo.id ? { ...c, sp_id: spId } : c)
       lsSave('dom_certificados', certificadosStore)
-    }).catch(console.warn)
+    }).catch(console.warn).finally(() => enSincronizacion.delete(nuevo.id))
     return nuevo
   },
   updateCertificado: (id: string, data: Partial<Certificado>, onError?: (msg: string) => void) => {

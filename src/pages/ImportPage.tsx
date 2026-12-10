@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react'
 import { read, utils, WorkBook } from 'xlsx'
-import { db } from '../lib/data'
+import { db, buscarDuplicadosCertificados, eliminarDuplicadosCertificados } from '../lib/data'
+import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { Certificado, TipoCertificado, Categoria, Expediente } from '../types'
 import { Upload, FileSpreadsheet, CheckCircle, AlertCircle, Loader, Trash2, History, Merge } from 'lucide-react'
 
@@ -260,10 +261,24 @@ export function ImportPage() {
     setResult(null)
   }
 
+  const [dupPendiente, setDupPendiente] = useState<number | null>(null)
+  const [dedupMsg, setDedupMsg] = useState('')
+  const [deduplicando, setDeduplicando] = useState(false)
+
+  // Primero se cuenta cuántas copias sobran y se pide confirmación: borra también de SharePoint.
   const handleDeduplicar = () => {
-    const total = db.deduplicarCertificados()
+    const sobran = buscarDuplicadosCertificados().reduce((s, g) => s + g.eliminar.length, 0)
+    if (sobran === 0) setDedupMsg('No hay certificados duplicados.')
+    else setDupPendiente(sobran)
+  }
+
+  const confirmarDeduplicar = async () => {
+    setDupPendiente(null)
+    setDeduplicando(true)
+    const r = await eliminarDuplicadosCertificados((h, t) => setDedupMsg(`Eliminando duplicados… ${h}/${t}`))
     setTotalActual(db.getCertificados().length)
-    setResult({ ok: total, err: 0 })
+    setDeduplicando(false)
+    setDedupMsg(`${r.eliminados} duplicados eliminados${r.err ? ` · ${r.err} no se pudieron borrar (${(r.lastError ?? '').slice(0, 120)})` : ''}.`)
   }
 
   const handleFile = async (file: File) => {
@@ -356,11 +371,15 @@ export function ImportPage() {
                 Si los números no son correctos, usa <strong>Reiniciar</strong> para borrar todo y volver a importar los Excel.
               </p>
             </div>
-            <button onClick={handleDeduplicar}
-              className="shrink-0 flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-white border border-blue-200 text-blue-700 rounded-xl hover:bg-blue-50 transition-colors">
-              <Merge size={13}/> Deduplicar
+            <button onClick={handleDeduplicar} disabled={deduplicando}
+              className="shrink-0 flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-white border border-blue-200 text-blue-700 rounded-xl hover:bg-blue-50 transition-colors disabled:opacity-50">
+              <Merge size={13}/> Eliminar duplicados
             </button>
           </div>
+          {dedupMsg && <p className="text-xs font-semibold text-blue-800">{dedupMsg}</p>}
+          <ConfirmDialog open={dupPendiente !== null} title="Eliminar certificados duplicados"
+            message={`Hay ${dupPendiente} certificados repetidos (mismo N°, tipo, fecha, solicitante y ROL). Se conservará uno de cada uno, el más completo, y las copias se borrarán también de SharePoint. ¿Continuar?`}
+            onConfirm={confirmarDeduplicar} onCancel={() => setDupPendiente(null)}/>
 
         </div>
       )}
