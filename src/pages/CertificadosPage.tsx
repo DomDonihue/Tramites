@@ -331,9 +331,16 @@ export function CertificadosPage({ nuevo = false }: { nuevo?: boolean } = {}) {
     // Solo se marca inválido cuando ya hay suficientes dígitos para juzgarlo
     const rutInvalido = !!rutValor && !rutIncompleto(rutValor) && !validarRut(rutValor)
     const plazoDias   = getConfig().plazo_certificado_dias
+    // Las secciones se acomodan de izquierda a derecha, fila por fila, en el mismo orden de siempre.
+    // "Anotaciones y pago" ocupa todo el ancho cuando le toca una fila sola; si no, queda junto a la sección anterior.
+    const seccionesDeUnaColumna =
+      (form.tipo === 'NUMERO' ? 1 : 0) +
+      (TIPOS_CON_DATOS.includes(form.tipo) && form.tipo !== 'ZONIFICACION' ? 1 : 0) +
+      (form.tipo === 'AFECTACION_UTILIDAD_PUBLICA' ? 1 : 0)
+    const anotacionesAncho = seccionesDeUnaColumna % 2 === 0 ? 'lg:col-span-2' : ''
 
     return (
-      <div className="p-6 max-w-3xl mx-auto">
+      <div className="p-6 max-w-6xl mx-auto">
         <ToastContainer toasts={toasts} onRemove={removeToast} />
         <div className="mb-5 flex items-center gap-3">
           <button onClick={salirDelForm} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500">
@@ -349,11 +356,11 @@ export function CertificadosPage({ nuevo = false }: { nuevo?: boolean } = {}) {
           </div>
         </div>
 
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
           {/* Tipo */}
-          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
+          <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
             <h2 className="text-xs font-bold text-gray-400 uppercase tracking-wide mb-3">Tipo de certificado</h2>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 lg:grid-cols-5 gap-2">
               {TIPOS.map(t => (
                 <button key={t} onClick={() => set('tipo', t)}
                   className={`px-3 py-2 rounded-xl border text-xs text-left transition-colors ${
@@ -474,12 +481,16 @@ export function CertificadosPage({ nuevo = false }: { nuevo?: boolean } = {}) {
 
           {/* Datos propios del tipo (urbanización, zonificación, ruralidad, vivienda social) y firmante */}
           {TIPOS_CON_DATOS.includes(form.tipo) && (
-            <DatosCertificado tipo={form.tipo} detalle={form.detalle ?? {}} onChange={d => set('detalle', d)} />
+            <div className={form.tipo === 'ZONIFICACION' ? 'lg:col-span-2' : ''}>
+              <DatosCertificado tipo={form.tipo} detalle={form.detalle ?? {}} onChange={d => set('detalle', d)} />
+            </div>
           )}
 
           {/* Informe Previo: datos del formulario 5.2 del MINVU */}
           {form.tipo === 'INFORMACIONES_PREVIAS' && (
-            <DatosCip detalle={form.detalle ?? {}} onChange={d => set('detalle', d)} />
+            <div className="lg:col-span-2">
+              <DatosCip detalle={form.detalle ?? {}} onChange={d => set('detalle', d)} />
+            </div>
           )}
 
           {/* Afectación (tipo AFECTACION) */}
@@ -504,7 +515,7 @@ export function CertificadosPage({ nuevo = false }: { nuevo?: boolean } = {}) {
           )}
 
           {/* Anotaciones + pago */}
-          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
+          <div className={`${anotacionesAncho} bg-white rounded-2xl border border-gray-200 shadow-sm p-5`}>
             <h2 className="text-xs font-bold text-gray-400 uppercase tracking-wide mb-3">Anotaciones y pago</h2>
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2">
@@ -572,7 +583,7 @@ export function CertificadosPage({ nuevo = false }: { nuevo?: boolean } = {}) {
             </div>
           </div>
 
-          <div className="flex gap-3 pb-6">
+          <div className="lg:col-span-2 sticky bottom-0 z-10 -mx-6 px-6 py-3 bg-white/90 backdrop-blur border-t border-gray-200 flex gap-3">
             <button onClick={() => handleGuardar(false)}
               className="flex items-center gap-2 px-6 py-2.5 bg-dom-navy text-white text-sm font-medium rounded-xl hover:bg-dom-navy-dark">
               <Check size={15}/> {editTarget?.estado === 'BORRADOR' ? 'Completar y pasar a Por entregar' : editTarget ? 'Guardar cambios' : 'Registrar solicitud'}
